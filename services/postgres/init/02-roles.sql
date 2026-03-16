@@ -175,3 +175,21 @@ ALTER SCHEMA public OWNER TO gitlab_user;
 GRANT ALL ON SCHEMA public TO gitlab_user;
 
 \c postgres
+
+-- taskcenter_user
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'taskcenter_user') THEN
+    CREATE ROLE taskcenter_user WITH LOGIN PASSWORD 'CHANGE_ME_TASKCENTER_DB_PASSWORD';
+  END IF;
+END $$;
+GRANT ALL PRIVILEGES ON DATABASE taskcenter TO taskcenter_user;
+ALTER DATABASE taskcenter OWNER TO taskcenter_user;
+
+\c taskcenter
+CREATE SCHEMA IF NOT EXISTS taskcenter AUTHORIZATION taskcenter_user;
+ALTER SCHEMA public OWNER TO taskcenter_user;
+GRANT ALL ON SCHEMA public TO taskcenter_user;
+GRANT ALL ON SCHEMA taskcenter TO taskcenter_user;
+
+\c postgres

@@ -29,13 +29,14 @@ LITELLM_CONTAINER="${ECHOTHINK_LITELLM_CONTAINER:-echothink-litellm}"
 N8N_CONTAINER="${ECHOTHINK_N8N_CONTAINER:-n8n}"
 OUTLINE_CONTAINER="${ECHOTHINK_OUTLINE_CONTAINER:-outline}"
 GITLAB_CONTAINER="${ECHOTHINK_GITLAB_CONTAINER:-gitlab}"
+TASKCENTER_CONTAINER="${ECHOTHINK_TASKCENTER_CONTAINER:-echothink-taskcenter}"
 DIFY_WEB_CONTAINER="${ECHOTHINK_DIFY_WEB_CONTAINER:-echothink-dify-web}"
 NGINX_CONTAINER="${ECHOTHINK_NGINX_CONTAINER:-echothink-nginx}"
 
 POSTGRES_USER="${POSTGRES_USER:-postgres}"
 
 # Databases that should exist in PostgreSQL
-DATABASES=(postgres supabase _supabase dify hatchet langfuse litellm n8n outline gitlab)
+DATABASES=(postgres supabase _supabase dify hatchet langfuse litellm n8n outline gitlab taskcenter)
 
 # MinIO buckets created by minio-init (alias: echothink)
 MINIO_BUCKETS=(supabase-storage dify-storage outline-data artifacts backups langfuse-events langfuse-media)
@@ -461,6 +462,25 @@ check_hatchet() {
 }
 
 # ---------------------------------------------------------------------------
+# Task Center
+# ---------------------------------------------------------------------------
+
+check_taskcenter() {
+    print_header "Task Center"
+
+    if ! check_container_running "$TASKCENTER_CONTAINER"; then
+        print_fail "Task Center container is not running ($TASKCENTER_CONTAINER)"
+        return
+    fi
+
+    if docker exec "$TASKCENTER_CONTAINER" curl -sf http://localhost:8000/health > /dev/null 2>&1; then
+        print_ok "Task Center is healthy"
+    else
+        print_fail "Task Center health endpoint is not responding"
+    fi
+}
+
+# ---------------------------------------------------------------------------
 # ClickHouse (Langfuse dependency)
 # ---------------------------------------------------------------------------
 
@@ -608,6 +628,7 @@ main() {
 
     # Task orchestration
     check_hatchet
+    check_taskcenter
 
     # Observability
     check_clickhouse

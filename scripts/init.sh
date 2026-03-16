@@ -104,6 +104,7 @@ if set_env "DIFY_DB_PASSWORD" "$(gen_password 24)"; then ((GENERATED++)) || true
 if set_env "OUTLINE_DB_PASSWORD" "$(gen_password 24)"; then ((GENERATED++)) || true; fi
 if set_env "LITELLM_DB_PASSWORD" "$(gen_password 24)"; then ((GENERATED++)) || true; fi
 if set_env "GITLAB_DB_PASSWORD" "$(gen_password 24)"; then ((GENERATED++)) || true; fi
+if set_env "TASKCENTER_DB_PASSWORD" "$(gen_password 24)"; then ((GENERATED++)) || true; fi
 
 # MinIO
 if set_env "MINIO_ROOT_PASSWORD" "$(gen_password 32)"; then ((GENERATED++)) || true; fi
@@ -158,6 +159,9 @@ if set_env "HATCHET_ENCRYPTION_MASTER_KEYSET" "$(gen_secret 64)"; then ((GENERAT
 if set_env "HATCHET_ENCRYPTION_JWT_PRIVATE_KEYSET" "$(gen_secret 64)"; then ((GENERATED++)) || true; fi
 if set_env "HATCHET_ENCRYPTION_JWT_PUBLIC_KEYSET" "$(gen_secret 64)"; then ((GENERATED++)) || true; fi
 
+# Task Center
+if set_env "TASKCENTER_SECRET_KEY" "$(gen_secret 32)"; then ((GENERATED++)) || true; fi
+
 ok "Generated $GENERATED secrets/passwords"
 
 # Clean up sed backup files
@@ -176,6 +180,7 @@ if [ -f "$ROLES_FILE" ]; then
     OUTLINE_DB_PW=$(grep "^OUTLINE_DB_PASSWORD=" "$PROJECT_DIR/.env" | cut -d= -f2)
     LITELLM_DB_PW=$(grep "^LITELLM_DB_PASSWORD=" "$PROJECT_DIR/.env" | cut -d= -f2)
     GITLAB_DB_PW=$(grep "^GITLAB_DB_PASSWORD=" "$PROJECT_DIR/.env" | cut -d= -f2)
+    TASKCENTER_DB_PW=$(grep "^TASKCENTER_DB_PASSWORD=" "$PROJECT_DIR/.env" | cut -d= -f2)
 
     sed -i.bak \
         -e "s|SUPABASE_DB_PASSWORD_PLACEHOLDER|${SUPABASE_DB_PW}|g" \
@@ -186,6 +191,7 @@ if [ -f "$ROLES_FILE" ]; then
         -e "s|OUTLINE_DB_PASSWORD_PLACEHOLDER|${OUTLINE_DB_PW}|g" \
         -e "s|LITELLM_DB_PASSWORD_PLACEHOLDER|${LITELLM_DB_PW}|g" \
         -e "s|GITLAB_DB_PASSWORD_PLACEHOLDER|${GITLAB_DB_PW}|g" \
+        -e "s|CHANGE_ME_TASKCENTER_DB_PASSWORD|${TASKCENTER_DB_PW}|g" \
         "$ROLES_FILE"
     rm -f "${ROLES_FILE}.bak"
     ok "Updated database role passwords"

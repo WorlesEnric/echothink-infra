@@ -12,3 +12,4 @@ include:
   - services/n8n/docker-compose.n8n.yml
   - services/outline/docker-compose.outline.yml
   - services/gitlab/docker-compose.gitlab.yml
+  - services/taskcenter/docker-compose.taskcenter.yml

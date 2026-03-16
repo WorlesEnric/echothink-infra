@@ -12,6 +12,7 @@ CREATE DATABASE dify;
 CREATE DATABASE outline;
 CREATE DATABASE litellm;
 CREATE DATABASE gitlab;
+CREATE DATABASE taskcenter;
 
 -- Enable extensions on each database
 \c supabase
@@ -65,6 +66,13 @@ CREATE EXTENSION IF NOT EXISTS pg_stat_statements;
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 
 \c gitlab
+CREATE EXTENSION IF NOT EXISTS vector;
+CREATE EXTENSION IF NOT EXISTS pg_trgm;
+CREATE EXTENSION IF NOT EXISTS btree_gist;
+CREATE EXTENSION IF NOT EXISTS pg_stat_statements;
+CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
+
+\c taskcenter
 CREATE EXTENSION IF NOT EXISTS vector;
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
 CREATE EXTENSION IF NOT EXISTS btree_gist;

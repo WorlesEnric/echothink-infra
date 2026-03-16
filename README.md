@@ -359,6 +359,7 @@ echothink-infra/
 ## Documentation
 
 - [ClawCluster Design](docs/clawcluster-design.md) - Concrete control-plane design for the agent workforce
+- [Task Center Design](docs/task-center-design.md) - Canonical task, event, DAG, and graph-memory design in EchoThink Infra
 - [Architecture Design](docs/open-source-stack-architecture.md) - Complete system design rationale
 - [Outline Agent Workflows](docs/outline-agent-workflows.md) - Dify/n8n + Outline integration patterns
 - [Backup & Restore](docs/operations/backup-restore.md) - Backup procedures and disaster recovery

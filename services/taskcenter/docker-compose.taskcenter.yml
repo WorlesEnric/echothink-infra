@@ -1,0 +1,49 @@
+services:
+  taskcenter:
+    build:
+      context: .
+    container_name: echothink-taskcenter
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${TASKCENTER_DB_USER:-taskcenter_user}:${TASKCENTER_DB_PASSWORD}@postgres:5432/taskcenter
+      HATCHET_API_URL: http://hatchet-engine:7070
+      HATCHET_CLIENT_TOKEN: ${HATCHET_CLIENT_TOKEN}
+      GRAPHITI_URL: http://graphiti-server:8000
+      SECRET_KEY: ${TASKCENTER_SECRET_KEY}
+      LOG_LEVEL: ${TASKCENTER_LOG_LEVEL:-INFO}
+      CORS_ORIGINS: ${TASKCENTER_CORS_ORIGINS:-*}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - echothink-internal
+      - echothink-public
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8000/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  taskcenter-ui:
+    build:
+      context: ./ui
+    container_name: echothink-taskcenter-ui
+    restart: unless-stopped
+    environment:
+      API_UPSTREAM: http://taskcenter:8000
+      NEXT_PUBLIC_API_URL: ""
+    depends_on:
+      taskcenter:
+        condition: service_healthy
+    networks:
+      - echothink-internal
+      - echothink-public
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:3000/ || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
