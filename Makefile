@@ -1,4 +1,4 @@
-.PHONY: init up up-all down down-all restart logs ps shell-db backup restore pull build clean healthcheck
+.PHONY: init up up-all down down-all restart logs ps shell-db backup restore pull build clean healthcheck test-install test-contract test-component test-taskcenter test-all
 
 COMPOSE = docker compose --env-file .env
 CORE_FILES = -f docker-compose.yml
@@ -72,6 +72,26 @@ pull:
 # Build custom images (postgres, litellm)
 build:
 	$(COMPOSE) $(ALL_FILES) build
+
+# Install local Python test dependencies
+test-install:
+	python -m pip install -r requirements-dev.txt
+
+# Run storage and database contract tests
+test-contract:
+	python -m pytest tests/contract
+
+# Run component tests
+test-component:
+	python -m pytest tests/component
+
+# Run the initial Task Center-focused slice
+test-taskcenter:
+	python -m pytest tests/contract tests/component/pkg11_taskcenter_component
+
+# Run the full test suite
+test-all:
+	python -m pytest
 
 # Remove all containers, volumes, and networks
 clean:
