@@ -147,6 +147,7 @@ services:
       - dify-api
     networks:
       - echothink-internal
+      - echothink-public
     healthcheck:
       test: ["CMD-SHELL", "curl -s http://localhost:5002/ > /dev/null"]
       interval: 30s
@@ -167,6 +168,7 @@ services:
       SANDBOX_PORT: "8194"
     networks:
       - echothink-internal
+      - echothink-public
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8194/health"]
       interval: 30s

@@ -74,6 +74,16 @@ class ScheduleCreate(BaseModel):
     config_json: dict[str, Any] = Field(default_factory=dict)
 
 
+class ScheduleUpdate(BaseModel):
+    task_id: UUID | None = None
+    schedule_type: str | None = None
+    cron_expression: str | None = None
+    next_run_at: datetime | None = None
+    last_run_at: datetime | None = None
+    enabled: bool | None = None
+    config_json: dict[str, Any] | None = None
+
+
 class ScheduleResponse(BaseModel):
     id: UUID
     task_id: UUID | None = None

@@ -1,4 +1,46 @@
 model_list:
+  # DeepSeek OpenAI-compatible routes used for local successful chat/generation.
+  - model_name: deepseek-chat
+    litellm_params:
+      model: openai/deepseek-chat
+      api_key: os.environ/DEEPSEEK_API_KEY
+      api_base: os.environ/DEEPSEEK_API_BASE
+    model_info:
+      description: "DeepSeek Chat - direct OpenAI-compatible route"
+
+  # OpenAI compatibility aliases used by local Dify provider validation.
+  - model_name: gpt-4o-mini
+    litellm_params:
+      model: openai/deepseek-chat
+      api_key: os.environ/DEEPSEEK_API_KEY
+      api_base: os.environ/DEEPSEEK_API_BASE
+    model_info:
+      description: "OpenAI compatibility alias routed to DeepSeek Chat"
+
+  - model_name: gpt-5-chat-latest
+    litellm_params:
+      model: openai/deepseek-chat
+      api_key: os.environ/DEEPSEEK_API_KEY
+      api_base: os.environ/DEEPSEEK_API_BASE
+    model_info:
+      description: "OpenAI compatibility alias routed to DeepSeek Chat"
+
+  - model_name: gpt-5
+    litellm_params:
+      model: openai/deepseek-chat
+      api_key: os.environ/DEEPSEEK_API_KEY
+      api_base: os.environ/DEEPSEEK_API_BASE
+    model_info:
+      description: "OpenAI compatibility alias routed to DeepSeek Chat"
+
+  - model_name: gpt-4
+    litellm_params:
+      model: openai/deepseek-chat
+      api_key: os.environ/DEEPSEEK_API_KEY
+      api_base: os.environ/DEEPSEEK_API_BASE
+    model_info:
+      description: "OpenAI compatibility alias routed to DeepSeek Chat"
+
   # High-quality model group - best reasoning and generation
   - model_name: high-quality
     litellm_params:
@@ -17,32 +59,20 @@ model_list:
   # Cost-effective model group - good quality at lower cost
   - model_name: cost-effective
     litellm_params:
-      model: anthropic/claude-haiku-4-5-20251001
-      api_key: os.environ/ANTHROPIC_API_KEY
+      model: openai/deepseek-chat
+      api_key: os.environ/DEEPSEEK_API_KEY
+      api_base: os.environ/DEEPSEEK_API_BASE
     model_info:
-      description: "Claude Haiku 4.5 - fast and cost-effective"
-
-  - model_name: cost-effective
-    litellm_params:
-      model: openai/gpt-4o-mini
-      api_key: os.environ/OPENAI_API_KEY
-    model_info:
-      description: "GPT-4o-mini - cost-effective alternative"
+      description: "DeepSeek Chat - cost-effective default route"
 
   # Fast model group - latency-optimized routing
   - model_name: fast
     litellm_params:
-      model: anthropic/claude-haiku-4-5-20251001
-      api_key: os.environ/ANTHROPIC_API_KEY
+      model: openai/deepseek-chat
+      api_key: os.environ/DEEPSEEK_API_KEY
+      api_base: os.environ/DEEPSEEK_API_BASE
     model_info:
-      description: "Claude Haiku 4.5 - low latency"
-
-  - model_name: fast
-    litellm_params:
-      model: openai/gpt-4o-mini
-      api_key: os.environ/OPENAI_API_KEY
-    model_info:
-      description: "GPT-4o-mini - low latency"
+      description: "DeepSeek Chat - low latency default route"
 
   # Code model group - optimized for code generation and analysis
   - model_name: code
@@ -60,19 +90,53 @@ model_list:
       description: "GPT-4o - strong code capabilities"
 
   # Embedding model group
-  - model_name: embedding
+  - model_name: text-embedding-3-small
     litellm_params:
-      model: openai/text-embedding-3-small
-      api_key: os.environ/OPENAI_API_KEY
+      model: openai/text-embedding-v3
+      api_key: os.environ/DASHSCOPE_API_KEY
+      api_base: os.environ/DASHSCOPE_API_BASE
     model_info:
-      description: "text-embedding-3-small - cost-effective embeddings"
+      description: "DashScope text-embedding-v3 - direct low-latency embedding route"
+
+  - model_name: text-embedding-3-large
+    litellm_params:
+      model: openai/text-embedding-v4
+      api_key: os.environ/DASHSCOPE_API_KEY
+      api_base: os.environ/DASHSCOPE_API_BASE
+    model_info:
+      description: "DashScope text-embedding-v4 - direct high-capacity embedding route"
+
+  - model_name: text-embedding-v3
+    litellm_params:
+      model: openai/text-embedding-v3
+      api_key: os.environ/DASHSCOPE_API_KEY
+      api_base: os.environ/DASHSCOPE_API_BASE
+    model_info:
+      description: "DashScope text-embedding-v3 - direct compatible route"
+
+  - model_name: text-embedding-v4
+    litellm_params:
+      model: openai/text-embedding-v4
+      api_key: os.environ/DASHSCOPE_API_KEY
+      api_base: os.environ/DASHSCOPE_API_BASE
+    model_info:
+      description: "DashScope text-embedding-v4 - direct compatible route"
 
   - model_name: embedding
     litellm_params:
-      model: openai/text-embedding-3-large
-      api_key: os.environ/OPENAI_API_KEY
+      model: openai/text-embedding-v3
+      api_key: os.environ/DASHSCOPE_API_KEY
+      api_base: os.environ/DASHSCOPE_API_BASE
     model_info:
-      description: "text-embedding-3-large - high-dimensional embeddings"
+      description: "DashScope text-embedding-v3 - cost-effective embeddings"
+
+  - model_name: embedding
+    litellm_params:
+      model: openai/text-embedding-v4
+      api_key: os.environ/DASHSCOPE_API_KEY
+      api_base: os.environ/DASHSCOPE_API_BASE
+    model_info:
+      description: "DashScope text-embedding-v4 - high-dimensional embeddings"
 
 router_settings:
   routing_strategy: latency-based-routing

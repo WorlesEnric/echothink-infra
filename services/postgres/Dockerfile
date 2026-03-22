@@ -3,6 +3,7 @@ FROM postgres:16.13-bookworm
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
       postgresql-16-pgvector \
+      postgresql-16-wal2json \
       build-essential \
       git \
       ca-certificates && \

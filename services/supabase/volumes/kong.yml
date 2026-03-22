@@ -119,15 +119,6 @@ services:
           allow:
             - anon
             - admin
-      - name: jwt
-        config:
-          uri_param_names:
-            - access_token
-          secret_is_base64: false
-          claims_to_verify:
-            - exp
-          key_claim_name: role
-          cookie_names: []
 
   # ── Realtime Service ───────────────────────────────────────────────
 
@@ -172,15 +163,6 @@ services:
           allow:
             - anon
             - admin
-      - name: jwt
-        config:
-          uri_param_names:
-            - access_token
-          secret_is_base64: false
-          claims_to_verify:
-            - exp
-          key_claim_name: role
-          cookie_names: []
 
   # ── Postgres Meta Service ──────────────────────────────────────────
 

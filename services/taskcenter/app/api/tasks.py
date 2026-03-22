@@ -200,10 +200,11 @@ async def get_task_dag(task_id: UUID, session: AsyncSession = Depends(get_sessio
     edges_by_id: dict[UUID, TaskEdge] = {}
 
     while frontier:
+        current_ids = list(frontier)
         result = await session.execute(
             select(TaskEdge).where(
                 TaskEdge.workspace_id == root_task.workspace_id,
-                or_(TaskEdge.source_task_id.in_(list(frontier)), TaskEdge.target_task_id.in_(list(frontier))),
+                or_(TaskEdge.source_task_id.in_(current_ids), TaskEdge.target_task_id.in_(current_ids)),
             )
         )
         next_frontier: set[UUID] = set()
@@ -216,6 +217,35 @@ async def get_task_dag(task_id: UUID, session: AsyncSession = Depends(get_sessio
             if edge.target_task_id not in discovered:
                 discovered.add(edge.target_task_id)
                 next_frontier.add(edge.target_task_id)
+
+        frontier_tasks_result = await session.execute(select(Task).where(Task.id.in_(current_ids)))
+        parent_ids = {
+            task.parent_task_id
+            for task in frontier_tasks_result.scalars().all()
+            if task.parent_task_id is not None
+        }
+        if parent_ids:
+            parent_tasks_result = await session.execute(
+                select(Task).where(
+                    Task.workspace_id == root_task.workspace_id,
+                    Task.id.in_(list(parent_ids)),
+                )
+            )
+            for task in parent_tasks_result.scalars().all():
+                if task.id not in discovered:
+                    discovered.add(task.id)
+                    next_frontier.add(task.id)
+
+        child_tasks_result = await session.execute(
+            select(Task).where(
+                Task.workspace_id == root_task.workspace_id,
+                Task.parent_task_id.in_(current_ids),
+            )
+        )
+        for task in child_tasks_result.scalars().all():
+            if task.id not in discovered:
+                discovered.add(task.id)
+                next_frontier.add(task.id)
 
         frontier = next_frontier
 

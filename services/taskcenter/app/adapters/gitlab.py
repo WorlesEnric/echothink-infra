@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from typing import Any
+from uuid import UUID
 
 from .base import BaseAdapter
 from ..schemas.events import ObservationEnvelope
@@ -8,6 +9,17 @@ from ..schemas.events import ObservationEnvelope
 
 class GitLabAdapter(BaseAdapter):
     source_component = "gitlab"
+
+    def _project_workspace_id(self, project: dict[str, Any]) -> UUID:
+        namespace_id = self._stringify(project.get("namespace_id"))
+        if namespace_id is not None:
+            return self._derive_workspace_id(namespace_id)
+
+        path_with_namespace = self._stringify(project.get("path_with_namespace"))
+        if path_with_namespace is not None and "/" in path_with_namespace:
+            return self._derive_workspace_id(path_with_namespace.rsplit("/", 1)[0])
+
+        return self._derive_workspace_id(project.get("namespace"))
 
     def normalize(
         self,
@@ -45,7 +57,7 @@ class GitLabAdapter(BaseAdapter):
             source_component=self.source_component,
             source_object_type="issue",
             event_type=event_type,
-            workspace_id=self._derive_workspace_id(project.get("namespace_id")),
+            workspace_id=self._project_workspace_id(project),
             actor_ref=self._stringify(user.get("username")),
             source_native_id=self._stringify(attributes.get("id")),
             display_name=self._stringify(attributes.get("title")),
@@ -76,7 +88,7 @@ class GitLabAdapter(BaseAdapter):
             source_component=self.source_component,
             source_object_type="merge_request",
             event_type=event_type,
-            workspace_id=self._derive_workspace_id(project.get("namespace_id")),
+            workspace_id=self._project_workspace_id(project),
             actor_ref=self._stringify(user.get("username")),
             source_native_id=self._stringify(attributes.get("id")),
             display_name=self._stringify(attributes.get("title")),
@@ -107,7 +119,7 @@ class GitLabAdapter(BaseAdapter):
             source_component=self.source_component,
             source_object_type="repository",
             event_type="push",
-            workspace_id=self._derive_workspace_id(project.get("namespace_id")),
+            workspace_id=self._project_workspace_id(project),
             actor_ref=self._stringify(payload.get("user_username") or user.get("username")),
             source_native_id=self._stringify(project.get("id")),
             display_name=self._stringify(project.get("path_with_namespace")),
@@ -136,7 +148,7 @@ class GitLabAdapter(BaseAdapter):
             source_component=self.source_component,
             source_object_type="pipeline",
             event_type=event_type,
-            workspace_id=self._derive_workspace_id(project.get("namespace_id")),
+            workspace_id=self._project_workspace_id(project),
             actor_ref=self._stringify(user.get("username")),
             source_native_id=pipeline_id,
             display_name=self._stringify(attributes.get("ref") or project.get("path_with_namespace") or pipeline_id),

@@ -1,10 +1,19 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
+
+
+AcceptanceCheckType = Literal[
+    "test_command",
+    "expected_artifact",
+    "publish_target",
+    "human_review",
+    "best_effort_note",
+]
 
 
 class TaskCreate(BaseModel):
@@ -121,7 +130,7 @@ class TaskMessageResponse(BaseModel):
 
 
 class AcceptanceSpecCreate(BaseModel):
-    check_type: str
+    check_type: AcceptanceCheckType
     check_name: str
     check_config_json: dict[str, Any] = Field(default_factory=dict)
     required: bool = True

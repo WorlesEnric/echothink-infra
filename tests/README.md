@@ -31,15 +31,25 @@ The long-term target is roughly 12 independently runnable test packs:
 12. `component/pkg11_taskcenter_component`
     Covers Task Center API, planner, executor, and event/entity/task lifecycle behavior.
 
-`workflow/` will hold cross-service flows once component coverage is stable, and `e2e/` can layer browser and operator journeys on top.
+`workflow/` now holds cross-service flows that stitch the live components together, and `e2e/` can later layer browser and operator journeys on top.
 
 ## Current Scope
 
-This first pass implements the reusable Python/Docker test base plus three concrete packs:
+This repo now implements the reusable Python/Docker test base plus these concrete packs:
 
 - `contract/pkg00_postgres_contract`
 - `contract/pkg01_stateful_store_contract`
+- `component/pkg02_supabase_component`
+- `component/pkg03_litellm_component`
+- `component/pkg04_dify_component`
+- `component/pkg05_hatchet_component`
+- `component/pkg06_graphiti_component`
+- `component/pkg07_langfuse_component`
+- `component/pkg08_n8n_component`
+- `component/pkg09_outline_component`
+- `component/pkg10_gitlab_component`
 - `component/pkg11_taskcenter_component`
+- `workflow/pkg00_cross_service_workflow`
 
 ## Running
 
@@ -56,10 +66,97 @@ Run the initial packs:
 ```bash
 python -m pytest tests/contract
 python -m pytest tests/component/pkg11_taskcenter_component
+python -m pytest tests/workflow
 python -m pytest
 ```
 
+Run only the live black-box component probes:
+
+```bash
+python -m pytest tests/component -m blackbox -q
+```
+
+Run the unified live infra/runtime slice:
+
+```bash
+python -m pytest -m infra -q
+```
+
+Run only the cross-service workflow pack:
+
+```bash
+python -m pytest tests/workflow
+make test-workflow
+```
+
+Run the current end-to-end slice:
+
+```bash
+python -m pytest -m e2e -q
+make test-e2e
+```
+
+This E2E entry currently covers:
+
+- real GitLab issue creation
+- GitLab webhook delivery into Task Center
+- Task Center runtime intake and Hatchet-backed Outline publication
+- Outline document materialization and verification
+- Outline event re-ingest back into Task Center
+- Task Center to Graphiti projection verification
+- Task Center ready task dispatch through Hatchet into the live `clawcluster-bridge`
+- `clawcluster` callback closure back into Task Center dispatch/task/event state
+
+This is the current end-to-end business journey pack. A dedicated `tests/e2e/` tree can still be added later if we want browser journeys or multiple operator-facing scenarios separated from `workflow/`.
+
+Run the focused live acceptance slice for the currently prioritized packs:
+
+```bash
+python -m pytest -m infra_focus -q
+make test-infra-focus
+```
+
+Run the Clawcluster bridge-contract slice:
+
+```bash
+python -m pytest -m clawcluster -q
+make test-clawcluster
+```
+
+This Clawcluster entry currently covers:
+
+- dispatch planning into `clawcluster`
+- dispatch execution acknowledgement for `clawcluster`
+- webhook callback closure for `clawcluster`
+- Hatchet transport for pending `clawcluster` dispatches
+- Hatchet failure reconciliation back onto `clawcluster` dispatch/task state
+- live `Task Center -> Hatchet -> clawcluster-bridge -> callback` black-box verification
+
+This does not yet cover a real Clawcluster service runtime. The current live slice uses the bridge harness in
+`tests/scripts/clawcluster_bridge.py` to verify the EchoThink-side contract.
+
+This focused entry currently covers:
+
+- Supabase
+- LiteLLM
+- Graphiti
+- n8n
+- Outline
+- Task Center x GitLab live webhook
+
+This marker now covers the currently verified live black-box packs for:
+
+- PostgreSQL
+- Redis
+- MinIO
+- Nginx
+- Hatchet
+- Outline authenticated CRUD and revision restore
+- Task Center live API wired through Hatchet into Outline
+
 These tests require a running Docker daemon because PostgreSQL is provisioned through `testcontainers`.
+
+The black-box packs also require Docker Compose because they bring up and probe the live infra services from the local stack.
 
 ## What The Current 10 Tests Prove
 

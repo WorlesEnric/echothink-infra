@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..models.dispatches import Dispatch
 from ..models.tasks import Task, TaskEdge
+from .dispatch_payload_builder import DispatchPayloadBuilder
 
 
 class DispatchPlanner:
@@ -21,6 +22,7 @@ class DispatchPlanner:
             select(Task)
             .where(Task.workspace_id == workspace_id, Task.state == "ready")
             .order_by(Task.priority.desc(), Task.created_at.asc())
+            .with_for_update(skip_locked=True)
         )
         ready_tasks = list(ready_tasks_result.scalars().all())
         if not ready_tasks:
@@ -54,6 +56,7 @@ class DispatchPlanner:
 
         now = datetime.now(timezone.utc)
         dispatches: list[Dispatch] = []
+        payload_builder = DispatchPayloadBuilder(self.session)
 
         for task in runnable_tasks:
             dispatch = Dispatch(
@@ -61,7 +64,7 @@ class DispatchPlanner:
                 workspace_id=workspace_id,
                 target=self._resolve_target(task.assigned_execution_family, task.approval_policy),
                 execution_family=task.assigned_execution_family,
-                payload_json=dict(task.context_json or {}),
+                payload_json=await payload_builder.build(task),
             )
             self.session.add(dispatch)
             dispatches.append(dispatch)
@@ -81,5 +84,8 @@ class DispatchPlanner:
 
         if assigned_execution_family == "workflow":
             return "n8n"
+
+        if assigned_execution_family in {"outline", "outline_api", "durable"}:
+            return "hatchet"
 
         return "clawcluster"

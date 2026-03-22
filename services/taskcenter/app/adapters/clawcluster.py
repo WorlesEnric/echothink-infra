@@ -11,6 +11,16 @@ TASK_RUN_EVENT_TYPES = {
     "task_run.failed",
     "task_run.cancelled",
 }
+DISPATCH_EVENT_TYPES = {
+    "dispatch.accepted",
+    "dispatch.started",
+    "dispatch.progress",
+    "dispatch.awaiting_approval",
+    "dispatch.publish_state",
+    "dispatch.completed",
+    "dispatch.failed",
+    "dispatch.cancelled",
+}
 
 
 class ClawClusterAdapter(BaseAdapter):
@@ -28,6 +38,10 @@ class ClawClusterAdapter(BaseAdapter):
 
         if event_type in TASK_RUN_EVENT_TYPES:
             envelope = self._normalize_task_run(payload, event_type)
+            return [envelope] if envelope is not None else []
+
+        if event_type in DISPATCH_EVENT_TYPES:
+            envelope = self._normalize_dispatch(payload, event_type)
             return [envelope] if envelope is not None else []
 
         if event_type == "artifact.created":
@@ -57,6 +71,39 @@ class ClawClusterAdapter(BaseAdapter):
             ),
             deep_link=None,
             payload_json=self._as_dict(payload.get("result")),
+            raw_ref=None,
+            observed_at=self._parse_datetime(payload.get("timestamp")),
+        )
+
+    def _normalize_dispatch(
+        self,
+        payload: dict[str, Any],
+        event_type: str,
+    ) -> ObservationEnvelope:
+        dispatch_id = self._stringify(payload.get("dispatch_id"))
+        return ObservationEnvelope(
+            source_component=self.source_component,
+            source_object_type="dispatch",
+            event_type=event_type,
+            workspace_id=self._coerce_workspace_id(payload.get("workspace_id")),
+            actor_ref=self._stringify(payload.get("actor_ref")),
+            source_native_id=dispatch_id,
+            display_name=f"Dispatch {dispatch_id}" if dispatch_id else "Dispatch",
+            secondary_identifiers_json=self._clean_dict(
+                {
+                    "work_item_id": payload.get("work_item_id"),
+                    "task_run_id": payload.get("task_run_id"),
+                    "status": payload.get("status"),
+                }
+            ),
+            deep_link=None,
+            payload_json=self._clean_dict(
+                {
+                    "result": self._as_dict(payload.get("result")),
+                    "artifacts": self._as_list(payload.get("artifacts")),
+                    "metadata": self._as_dict(payload.get("metadata")),
+                }
+            ),
             raw_ref=None,
             observed_at=self._parse_datetime(payload.get("timestamp")),
         )

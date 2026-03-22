@@ -18,7 +18,6 @@ import {
   listTasks,
   updateTask,
 } from "@/lib/api/tasks";
-import type * as TaskTypes from "@/lib/types/tasks";
 
 type UpdateTaskVariables = {
   taskId: Parameters<typeof updateTask>[0];

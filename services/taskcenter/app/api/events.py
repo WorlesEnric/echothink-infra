@@ -9,6 +9,9 @@ from ..models.entities import Entity
 from ..models.events import Event, EventEntity
 from ..schemas.entities import EntityResponse
 from ..schemas.events import EventDetailResponse, EventLinkedEntityResponse, EventResponse, ObservationEnvelope
+from ..config import settings
+from ..services.graphiti_projector import GraphitiProjector
+from ..services.task_intake import TaskIntakeService
 
 
 router = APIRouter(tags=["events"])
@@ -26,7 +29,11 @@ async def ingest_event(payload: ObservationEnvelope, session: AsyncSession = Dep
     from ..services.observation_processor import ObservationProcessor
 
     processor = ObservationProcessor(session)
-    event, _ = await processor.process(payload)
+    event, entity = await processor.process(payload)
+
+    if settings.AUTO_PROJECT_GRAPHITI:
+        await GraphitiProjector().project_event(entity, event)
+    await TaskIntakeService(session).maybe_auto_intake(event)
     return event
 
 

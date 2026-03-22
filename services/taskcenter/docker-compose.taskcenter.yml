@@ -6,9 +6,22 @@ services:
     restart: unless-stopped
     environment:
       DATABASE_URL: postgresql+asyncpg://${TASKCENTER_DB_USER:-taskcenter_user}:${TASKCENTER_DB_PASSWORD}@postgres:5432/taskcenter
-      HATCHET_API_URL: http://hatchet-engine:7070
+      HATCHET_API_URL: http://hatchet-dashboard:8080
       HATCHET_CLIENT_TOKEN: ${HATCHET_CLIENT_TOKEN}
+      HATCHET_CLIENT_SERVER_URL: ${HATCHET_CLIENT_SERVER_URL:-http://hatchet-dashboard:8080}
+      HATCHET_CLIENT_HOST_PORT: ${HATCHET_CLIENT_HOST_PORT:-hatchet-engine:7070}
+      HATCHET_RUNTIME_WORKFLOW: ${TASKCENTER_HATCHET_RUNTIME_WORKFLOW:-taskcenter-dispatch}
+      HATCHET_CLIENT_TLS_STRATEGY: ${HATCHET_CLIENT_TLS_STRATEGY:-none}
       GRAPHITI_URL: http://graphiti-server:8000
+      CLAWCLUSTER_BRIDGE_URL: ${TASKCENTER_CLAWCLUSTER_BRIDGE_URL:-http://task-center-bridge:8104/api/v1/dispatches}
+      OUTLINE_URL: ${OUTLINE_URL:-}
+      OUTLINE_INTERNAL_URL: ${OUTLINE_INTERNAL_URL:-http://outline:3000}
+      OUTLINE_API_TOKEN: ${OUTLINE_API_TOKEN:-}
+      RUNTIME_ENABLED: ${TASKCENTER_RUNTIME_ENABLED:-false}
+      RUNTIME_EXECUTION_MODE: ${TASKCENTER_RUNTIME_EXECUTION_MODE:-hatchet}
+      RUNTIME_POLL_INTERVAL_SECONDS: ${TASKCENTER_RUNTIME_POLL_INTERVAL_SECONDS:-5}
+      AUTO_INTAKE_ENABLED: ${TASKCENTER_AUTO_INTAKE_ENABLED:-false}
+      AUTO_PROJECT_GRAPHITI: ${TASKCENTER_AUTO_PROJECT_GRAPHITI:-false}
       SECRET_KEY: ${TASKCENTER_SECRET_KEY}
       LOG_LEVEL: ${TASKCENTER_LOG_LEVEL:-INFO}
       CORS_ORIGINS: ${TASKCENTER_CORS_ORIGINS:-*}
@@ -20,12 +33,48 @@ services:
     networks:
       - echothink-internal
       - echothink-public
+    volumes:
+      - hatchet-config:/hatchet/config:ro
     healthcheck:
-      test: ["CMD-SHELL", "curl -f http://localhost:8000/health || exit 1"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5).read()"]
       interval: 30s
       timeout: 10s
       retries: 3
       start_period: 30s
+
+  taskcenter-worker:
+    build:
+      context: .
+    container_name: echothink-taskcenter-worker
+    restart: unless-stopped
+    command: python worker.py
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${TASKCENTER_DB_USER:-taskcenter_user}:${TASKCENTER_DB_PASSWORD}@postgres:5432/taskcenter
+      HATCHET_API_URL: http://hatchet-dashboard:8080
+      HATCHET_CLIENT_TOKEN: ${HATCHET_CLIENT_TOKEN}
+      HATCHET_CLIENT_SERVER_URL: ${HATCHET_CLIENT_SERVER_URL:-http://hatchet-dashboard:8080}
+      HATCHET_CLIENT_HOST_PORT: ${HATCHET_CLIENT_HOST_PORT:-hatchet-engine:7070}
+      HATCHET_RUNTIME_WORKFLOW: ${TASKCENTER_HATCHET_RUNTIME_WORKFLOW:-taskcenter-dispatch}
+      HATCHET_CLIENT_TLS_STRATEGY: ${HATCHET_CLIENT_TLS_STRATEGY:-none}
+      GRAPHITI_URL: http://graphiti-server:8000
+      CLAWCLUSTER_BRIDGE_URL: ${TASKCENTER_CLAWCLUSTER_BRIDGE_URL:-http://task-center-bridge:8104/api/v1/dispatches}
+      OUTLINE_URL: ${OUTLINE_URL:-}
+      OUTLINE_INTERNAL_URL: ${OUTLINE_INTERNAL_URL:-http://outline:3000}
+      OUTLINE_API_TOKEN: ${OUTLINE_API_TOKEN:-}
+      SECRET_KEY: ${TASKCENTER_SECRET_KEY}
+      LOG_LEVEL: ${TASKCENTER_LOG_LEVEL:-INFO}
+      CORS_ORIGINS: ${TASKCENTER_CORS_ORIGINS:-*}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      hatchet-engine:
+        condition: service_healthy
+      hatchet-dashboard:
+        condition: service_healthy
+    networks:
+      - echothink-internal
+    volumes:
+      - hatchet-config:/hatchet/config:ro
 
   taskcenter-ui:
     build:
@@ -34,6 +83,7 @@ services:
     restart: unless-stopped
     environment:
       API_UPSTREAM: http://taskcenter:8000
+      HOSTNAME: 0.0.0.0
       NEXT_PUBLIC_API_URL: ""
     depends_on:
       taskcenter:
@@ -42,7 +92,7 @@ services:
       - echothink-internal
       - echothink-public
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:3000/ || exit 1"]
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/ || exit 1"]
       interval: 30s
       timeout: 10s
       retries: 3

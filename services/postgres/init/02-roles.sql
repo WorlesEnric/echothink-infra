@@ -180,7 +180,7 @@ GRANT ALL ON SCHEMA public TO gitlab_user;
 DO $$
 BEGIN
   IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'taskcenter_user') THEN
-    CREATE ROLE taskcenter_user WITH LOGIN PASSWORD 'CHANGE_ME_TASKCENTER_DB_PASSWORD';
+    CREATE ROLE taskcenter_user WITH LOGIN PASSWORD 'klr5Ir5rGTla6lUNgwKSyRba';
   END IF;
 END $$;
 GRANT ALL PRIVILEGES ON DATABASE taskcenter TO taskcenter_user;

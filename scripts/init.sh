@@ -152,7 +152,7 @@ if set_env "GITLAB_ROOT_PASSWORD" "$(gen_password 24)"; then ((GENERATED++)) || 
 if set_env "GITLAB_SHARED_RUNNERS_TOKEN" "$(gen_secret 20)"; then ((GENERATED++)) || true; fi
 
 # Hatchet
-if set_env "HATCHET_CLIENT_TOKEN" "$(gen_secret 32)"; then ((GENERATED++)) || true; fi
+if set_env "HATCHET_CLIENT_TOKEN" ""; then ((GENERATED++)) || true; fi
 if set_env "HATCHET_JWT_SECRET" "$(gen_secret 32)"; then ((GENERATED++)) || true; fi
 if set_env "HATCHET_AUTH_COOKIE_SECRETS" "$(gen_secret 32) $(gen_secret 32)"; then ((GENERATED++)) || true; fi
 if set_env "HATCHET_ENCRYPTION_MASTER_KEYSET" "$(gen_secret 64)"; then ((GENERATED++)) || true; fi

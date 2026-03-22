@@ -3,15 +3,17 @@ from uuid import uuid4
 
 import pytest
 
+from app.models.tasks import Task
 from app.services.dispatch_executor import DispatchExecutor
 from tests.fixtures.factories import create_dispatch, create_task
 
 
 logger = logging.getLogger("tests.dispatch_executor")
+pytestmark = [pytest.mark.component, pytest.mark.infra]
 
 
+@pytest.mark.clawcluster
 @pytest.mark.asyncio
-@pytest.mark.component
 async def test_dispatch_executor_records_acknowledged_attempt(monkeypatch, db_session) -> None:
     workspace_id = uuid4()
     logger.info("Preparing pending clawcluster dispatch")
@@ -43,17 +45,26 @@ async def test_dispatch_executor_records_acknowledged_attempt(monkeypatch, db_se
     logger.info("Executing dispatch and expecting acknowledged attempt")
 
     attempt = await DispatchExecutor(db_session).execute(dispatch)
+    persisted_task = await db_session.get(Task, task.id)
 
-    logger.info("Attempt status=%s response=%s", attempt.status, attempt.response_json)
+    logger.info(
+        "Attempt status=%s response=%s dispatch_state=%s task_state=%s",
+        attempt.status,
+        attempt.response_json,
+        dispatch.state,
+        persisted_task.state if persisted_task is not None else None,
+    )
     assert attempt.attempt_number == 1
     assert attempt.status == "acknowledged"
     assert attempt.response_json == {"run_id": "run-123", "status": "accepted"}
     assert attempt.error_message is None
-    assert dispatch.state == "dispatched"
+    assert attempt.completed_at is not None
+    assert dispatch.state == "running"
+    assert persisted_task is not None
+    assert persisted_task.state == "running"
 
 
 @pytest.mark.asyncio
-@pytest.mark.component
 async def test_dispatch_executor_records_failed_attempt(monkeypatch, db_session) -> None:
     workspace_id = uuid4()
     logger.info("Preparing pending hatchet dispatch that will fail")

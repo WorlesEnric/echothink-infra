@@ -1,9 +1,11 @@
 import logging
 
+import pytest
 from psycopg import Connection
 
 
 logger = logging.getLogger("tests.postgres_contract")
+pytestmark = [pytest.mark.contract, pytest.mark.infra]
 
 
 def test_taskcenter_extensions_are_available(psycopg_connection: Connection) -> None:

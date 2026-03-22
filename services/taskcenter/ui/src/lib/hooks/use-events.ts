@@ -3,7 +3,6 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { getEvent, listEvents } from "@/lib/api/events";
-import type * as EventTypes from "@/lib/types/events";
 
 export function useEvents(workspaceId: string, sourceComponent?: string) {
   return useQuery({

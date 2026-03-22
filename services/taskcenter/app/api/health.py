@@ -18,7 +18,7 @@ async def healthcheck() -> dict[str, str]:
     return {"status": "ok"}
 
 
- @router.get("/ready", response_model=None)
+@router.get("/ready", response_model=None)
 async def readiness() -> dict[str, bool] | JSONResponse:
     try:
         async with engine.connect() as connection:

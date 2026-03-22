@@ -38,6 +38,9 @@ services:
       LOG_LEVEL: INFO
       db_backend: neo4j
       PORT: "8000"
+    volumes:
+      - ../../3rd_party/graphiti/server/graph_service:/app/graph_service:ro
+      - ../../3rd_party/graphiti/graphiti_core:/app/graphiti_core:ro
     ports:
       - "8000"
     depends_on:

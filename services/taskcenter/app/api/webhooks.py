@@ -6,12 +6,16 @@ from typing import Any
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ..config import settings
 from ..adapters.base import BaseAdapter
 from ..adapters.clawcluster import ClawClusterAdapter
 from ..adapters.gitlab import GitLabAdapter
 from ..adapters.outline import OutlineAdapter
 from ..database import get_session
+from ..services.graphiti_projector import GraphitiProjector
 from ..services.observation_processor import ObservationProcessor
+from ..services.runtime_supervisor import RuntimeSupervisor
+from ..services.task_intake import TaskIntakeService
 
 
 router = APIRouter(tags=["webhooks"])
@@ -35,7 +39,7 @@ async def _process_webhook(
 
     for envelope in envelopes:
         try:
-            event, _ = await processor.process(envelope)
+            event, entity = await processor.process(envelope)
         except Exception:
             logger.exception(
                 "Failed to process %s webhook envelope for native id %s",
@@ -44,7 +48,16 @@ async def _process_webhook(
             )
             continue
 
+        if settings.AUTO_PROJECT_GRAPHITI:
+            await GraphitiProjector().project_event(entity, event)
+        await TaskIntakeService(session).maybe_auto_intake(event)
         processed_event_ids.append(str(event.id))
+
+    supervisor = RuntimeSupervisor(session)
+    if adapter.source_component == "clawcluster":
+        await supervisor.apply_clawcluster_event(payload)
+    elif adapter.source_component == "outline":
+        await supervisor.apply_outline_event(payload)
 
     return processed_event_ids
 

@@ -12,7 +12,6 @@ import {
   listActors,
   updateActor,
 } from "@/lib/api/actors";
-import type * as ActorTypes from "@/lib/types/actors";
 
 type UpdateActorVariables = {
   actorId: Parameters<typeof updateActor>[0];

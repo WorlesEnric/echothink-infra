@@ -7,7 +7,10 @@ import httpx
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ..config import settings
 from ..models.dispatches import Dispatch, DispatchAttempt
+from .outline_executor import OutlineExecutor
+from .runtime_supervisor import RuntimeSupervisor
 
 
 class DispatchExecutor:
@@ -22,46 +25,43 @@ class DispatchExecutor:
             status="sent",
         )
         self.session.add(attempt)
+        supervisor = RuntimeSupervisor(self.session)
 
         try:
             if dispatch.target == "clawcluster":
                 result = await self._dispatch_to_clawcluster(dispatch)
+                await supervisor.mark_dispatch_acknowledged(dispatch, attempt, result)
             elif dispatch.target == "n8n":
                 result = await self._dispatch_to_n8n(dispatch)
+                await supervisor.mark_dispatch_acknowledged(dispatch, attempt, result)
             elif dispatch.target == "hatchet":
                 result = await self._dispatch_to_hatchet(dispatch)
+                await supervisor.mark_dispatch_succeeded(dispatch, attempt, result)
             elif dispatch.target == "human":
                 result = await self._dispatch_to_human(dispatch)
+                await supervisor.mark_dispatch_acknowledged(dispatch, attempt, result)
             else:
                 raise ValueError(f"Unknown target: {dispatch.target}")
-
-            attempt.status = "acknowledged"
-            attempt.response_json = result
-            attempt.completed_at = datetime.now(timezone.utc)
-            dispatch.state = "dispatched"
-            dispatch.updated_at = datetime.now(timezone.utc)
         except Exception as error:
-            attempt.status = "failed"
-            attempt.error_message = str(error)
-            attempt.completed_at = datetime.now(timezone.utc)
-            dispatch.state = "failed"
-            dispatch.updated_at = datetime.now(timezone.utc)
+            await supervisor.mark_dispatch_failed(dispatch, error, attempt)
 
         await self.session.flush()
         return attempt
 
     async def _dispatch_to_clawcluster(self, dispatch: Dispatch) -> dict:
         """Send a dispatch to the ClawCluster task-center bridge."""
-        payload = {
-            "task_id": str(dispatch.task_id),
-            "dispatch_id": str(dispatch.id),
-            "workspace_id": str(dispatch.workspace_id),
-            "execution_family": dispatch.execution_family,
-            **(dispatch.payload_json or {}),
-        }
+        payload = dict(dispatch.payload_json or {})
+        payload.update(
+            {
+                "task_id": str(dispatch.task_id),
+                "dispatch_id": str(dispatch.id),
+                "workspace_id": str(dispatch.workspace_id),
+                "execution_family": dispatch.execution_family,
+            }
+        )
         async with httpx.AsyncClient() as client:
             response = await client.post(
-                "http://clawcluster-bridge:8080/api/v1/dispatches",
+                settings.CLAWCLUSTER_BRIDGE_URL,
                 json=payload,
                 timeout=30.0,
             )
@@ -70,28 +70,44 @@ class DispatchExecutor:
 
     async def _dispatch_to_n8n(self, dispatch: Dispatch) -> dict:
         """Send a dispatch to the configured n8n webhook."""
-        webhook_url = (dispatch.payload_json or {}).get(
+        payload = dict(dispatch.payload_json or {})
+        payload.update(
+            {
+                "task_id": str(dispatch.task_id),
+                "dispatch_id": str(dispatch.id),
+                "workspace_id": str(dispatch.workspace_id),
+                "execution_family": dispatch.execution_family,
+            }
+        )
+        context_json = payload.get("context") or {}
+        webhook_url = context_json.get(
             "n8n_webhook_url",
             "http://n8n:5678/webhook/taskcenter",
         )
         async with httpx.AsyncClient() as client:
-            response = await client.post(webhook_url, json=dispatch.payload_json, timeout=30.0)
+            response = await client.post(webhook_url, json=payload, timeout=30.0)
             response.raise_for_status()
             return response.json()
 
     async def _dispatch_to_hatchet(self, dispatch: Dispatch) -> dict:
-        """Submit a dispatch to Hatchet via the Hatchet client."""
-        from .hatchet_client import HatchetClient
+        """Execute a direct durable action inside the Hatchet worker runtime."""
+        context_json = dict((dispatch.payload_json or {}).get("context") or {})
+        action = context_json.get("action")
+        if not action:
+            raise RuntimeError("Hatchet direct action dispatch is missing context.action")
 
-        client = HatchetClient()
-        return await client.submit_workflow(
-            workflow_name=(dispatch.payload_json or {}).get("workflow_name", "taskcenter-dispatch"),
-            input_data=dispatch.payload_json,
-        )
+        executor = OutlineExecutor()
+        return await executor.execute(action=action, payload=context_json)
 
     async def _dispatch_to_human(self, dispatch: Dispatch) -> dict:
         """Record a human-targeted dispatch without calling an external system."""
-        return {"status": "queued_for_human", "dispatch_id": str(dispatch.id)}
+        return {
+            "status": "queued_for_human",
+            "dispatch_id": str(dispatch.id),
+            "task_id": str(dispatch.task_id),
+            "title": (dispatch.payload_json or {}).get("title"),
+            "objective": (dispatch.payload_json or {}).get("objective"),
+        }
 
     async def _next_attempt_number(self, dispatch_id: UUID) -> int:
         result = await self.session.execute(

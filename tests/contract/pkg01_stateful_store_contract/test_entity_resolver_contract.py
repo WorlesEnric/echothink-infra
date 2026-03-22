@@ -8,10 +8,10 @@ from tests.fixtures.factories import create_alias, create_entity, create_observa
 
 
 logger = logging.getLogger("tests.entity_resolver_contract")
+pytestmark = [pytest.mark.contract, pytest.mark.infra]
 
 
 @pytest.mark.asyncio
-@pytest.mark.contract
 async def test_entity_resolver_matches_existing_entity_by_compound_locator(db_session) -> None:
     workspace_id = uuid4()
     logger.info("Preparing existing issue entity with compound locator project+iid")
@@ -49,7 +49,6 @@ async def test_entity_resolver_matches_existing_entity_by_compound_locator(db_se
 
 
 @pytest.mark.asyncio
-@pytest.mark.contract
 async def test_entity_resolver_uses_pg_trgm_fuzzy_lookup_for_aliases(db_session) -> None:
     workspace_id = uuid4()
     logger.info("Preparing document entity with alias for pg_trgm fuzzy lookup")

@@ -7,7 +7,6 @@ import {
 } from "@tanstack/react-query";
 
 import { createDispatch, getDispatch } from "@/lib/api/dispatches";
-import type * as DispatchTypes from "@/lib/types/dispatches";
 
 export function useDispatch(dispatchId: string) {
   return useQuery({

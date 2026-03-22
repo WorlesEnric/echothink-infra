@@ -146,16 +146,14 @@ class GraphitiProjector:
         canonical_summary: str | None,
         metadata: Mapping[str, Any] | None,
     ) -> GraphitiResponse | None:
-        label = ONTOLOGY_TO_GRAPHITI_LABEL.get(ontology_type, "Entity")
         payload = {
-            "name": self._entity_name(canonical_name, entity_id),
-            "entity_type": label,
-            "summary": canonical_summary or "",
             "uuid": str(entity_id),
-            "attributes": dict(metadata or {}),
+            "group_id": str(entity_id),
+            "name": self._entity_name(canonical_name, entity_id),
+            "summary": canonical_summary or "",
         }
         return await self._post_json(
-            "/v1/entities",
+            "/entity-node",
             payload,
             operation="entity upsert",
             context=f"entity={entity_id}",
@@ -173,17 +171,21 @@ class GraphitiProjector:
     ) -> GraphitiResponse | None:
         observed_at_utc = self._normalize_datetime(observed_at)
         payload = {
-            "name": display_name or f"{source_component}.{event_type}",
-            "content": content,
-            "source": source_component,
-            "source_description": f"{source_component} {event_type} event",
-            "entity_uuid": str(entity_id),
-            "event_uuid": str(event_id),
-            "timestamp": observed_at_utc.isoformat(),
-            "reference_time": observed_at_utc.isoformat(),
+            "group_id": str(entity_id),
+            "messages": [
+                {
+                    "content": content,
+                    "uuid": str(event_id),
+                    "name": display_name or f"{source_component}.{event_type}",
+                    "role_type": "system",
+                    "role": "taskcenter",
+                    "timestamp": observed_at_utc.isoformat(),
+                    "source_description": f"{source_component} {event_type} event",
+                }
+            ],
         }
         return await self._post_json(
-            "/v1/episodes",
+            "/messages",
             payload,
             operation="episode projection",
             context=f"event={event_id} entity={entity_id}",

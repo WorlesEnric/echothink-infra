@@ -14,7 +14,7 @@ import {
   searchEntities,
   updateEntity,
 } from "@/lib/api/entities";
-import type * as EntityTypes from "@/lib/types/entities";
+import type { OntologyType } from "@/lib/types/enums";
 
 type UpdateEntityVariables = {
   entityId: Parameters<typeof updateEntity>[0];
@@ -26,7 +26,7 @@ type AddAliasVariables = {
   data: Parameters<typeof addAlias>[1];
 };
 
-export function useEntities(workspaceId: string, ontologyType?: string) {
+export function useEntities(workspaceId: string, ontologyType?: OntologyType) {
   return useQuery({
     queryKey: ["entities", workspaceId, { ontologyType }],
     queryFn: () => listEntities(workspaceId, ontologyType),
@@ -45,11 +45,12 @@ export function useEntity(entityId: string) {
 export function useEntitySearch(
   query: string,
   workspaceId: string,
-  ontologyType?: string,
+  ontologyType?: OntologyType,
 ) {
   return useQuery({
     queryKey: ["entities", "search", { query, workspaceId, ontologyType }],
-    queryFn: () => searchEntities({ query, workspaceId, ontologyType }),
+    queryFn: () =>
+      searchEntities({ query, workspace_id: workspaceId, ontology_type: ontologyType }),
     enabled: query.length >= 2 && Boolean(workspaceId),
   });
 }

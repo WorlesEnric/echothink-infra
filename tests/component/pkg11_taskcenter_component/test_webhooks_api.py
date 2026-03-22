@@ -6,13 +6,14 @@ from sqlalchemy import select
 
 from app.models.entities import Entity, EntityAlias, EntityObservation
 from app.models.events import Event, EventEntity
+from tests.fixtures.factories import create_dispatch, create_task
 
 
 logger = logging.getLogger("tests.webhooks_api")
+pytestmark = [pytest.mark.component, pytest.mark.infra]
 
 
 @pytest.mark.asyncio
-@pytest.mark.component
 async def test_outline_webhook_persists_event_entity_and_alias(async_client, db_session) -> None:
     workspace_id = uuid4()
     logger.info("Posting Outline webhook to Taskcenter API")
@@ -84,7 +85,6 @@ async def test_outline_webhook_persists_event_entity_and_alias(async_client, db_
 
 
 @pytest.mark.asyncio
-@pytest.mark.component
 async def test_ingest_event_reuses_existing_entity_for_same_source_native_id(async_client, db_session) -> None:
     workspace_id = uuid4()
     first_payload = {
@@ -140,3 +140,120 @@ async def test_ingest_event_reuses_existing_entity_for_same_source_native_id(asy
     assert {alias.alias_value for alias in aliases} == {"initial issue title", "refined issue title"}
     assert observations[0].source_native_id == "issue-100"
     assert observations[0].observed_name == "Refined issue title"
+
+
+@pytest.mark.clawcluster
+@pytest.mark.asyncio
+async def test_clawcluster_webhook_marks_matching_dispatch_succeeded(async_client, db_session) -> None:
+    workspace_id = uuid4()
+    logger.info("Creating an in-flight clawcluster dispatch waiting for completion callback")
+    task = await create_task(
+        db_session,
+        workspace_id=workspace_id,
+        title="Run agent synthesis",
+        state="running",
+    )
+    dispatch = await create_dispatch(
+        db_session,
+        task_id=task.id,
+        workspace_id=workspace_id,
+        target="clawcluster",
+        execution_family="agent",
+        state="running",
+    )
+    await db_session.commit()
+
+    logger.info("Posting clawcluster completion webhook for dispatch_id=%s", dispatch.id)
+    response = await async_client.post(
+        "/api/v1/webhooks/clawcluster",
+        json={
+            "event_type": "task_run.completed",
+            "dispatch_id": str(dispatch.id),
+            "task_run_id": "run-123",
+            "workspace_id": str(workspace_id),
+            "timestamp": "2026-03-19T10:15:00Z",
+            "result": {"status": "ok", "artifacts": 1},
+        },
+    )
+
+    assert response.status_code == 200
+    assert len(response.json()) == 1
+
+    await db_session.refresh(dispatch)
+    await db_session.refresh(task)
+
+    logger.info(
+        "After clawcluster webhook dispatch_state=%s task_state=%s",
+        dispatch.state,
+        task.state,
+    )
+    assert dispatch.state == "succeeded"
+    assert task.state == "succeeded"
+
+
+@pytest.mark.asyncio
+async def test_outline_webhook_marks_matching_dispatch_succeeded_and_rolls_up_parent(async_client, db_session) -> None:
+    workspace_id = uuid4()
+    logger.info("Creating a parent task and active outline execution child awaiting webhook confirmation")
+    parent_task = await create_task(
+        db_session,
+        workspace_id=workspace_id,
+        title="Update local Outline document",
+        task_type="outline.document.update",
+        state="running",
+    )
+    child_task = await create_task(
+        db_session,
+        workspace_id=workspace_id,
+        parent_task_id=parent_task.id,
+        title="Write Outline document update",
+        task_type="outline.document.update.execute",
+        assigned_execution_family="outline",
+        state="running",
+        context_json={"document_id": "doc-123", "action": "documents.update"},
+    )
+    dispatch = await create_dispatch(
+        db_session,
+        task_id=child_task.id,
+        workspace_id=workspace_id,
+        target="hatchet",
+        execution_family="outline",
+        state="running",
+        payload_json={"context": {"document_id": "doc-123", "action": "documents.update"}},
+    )
+    await db_session.commit()
+
+    logger.info("Posting Outline documents.update webhook to close the active child task")
+    response = await async_client.post(
+        "/api/v1/webhooks/outline",
+        json={
+            "event": "documents.update",
+            "teamId": str(workspace_id),
+            "actorId": "user-42",
+            "model": {
+                "id": "doc-123",
+                "title": "Architecture Notes",
+                "urlId": "architecture-notes",
+                "collectionId": "collection-9",
+                "url": "https://outline.local/doc-123",
+                "updatedAt": "2026-03-19T10:30:00Z",
+            },
+        },
+    )
+
+    assert response.status_code == 200
+    assert len(response.json()) == 1
+
+    await db_session.refresh(dispatch)
+    await db_session.refresh(child_task)
+    await db_session.refresh(parent_task)
+
+    logger.info(
+        "After Outline webhook parent_state=%s child_state=%s dispatch_state=%s",
+        parent_task.state,
+        child_task.state,
+        dispatch.state,
+    )
+    assert dispatch.state == "succeeded"
+    assert child_task.state == "succeeded"
+    assert parent_task.state == "succeeded"

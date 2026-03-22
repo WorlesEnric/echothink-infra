@@ -12,6 +12,7 @@ if str(TASKCENTER_DIR) not in sys.path:
     sys.path.insert(0, str(TASKCENTER_DIR))
 
 from tests.fixtures.taskcenter import *  # noqa: F401,F403
+from tests.fixtures.blackbox import *  # noqa: F401,F403
 
 
 logger = logging.getLogger("tests.runtime")
